@@ -67,11 +67,11 @@
     alias gdf="git diff ':!/*lock'"
     
 	alias gsts='git status'
-	alias gal='git log'
+	# glog with graph to visualize the branch entangelment 
+	alias gl='git log --decorate --graph --oneline'
+    alias gls='git log --decorate --graph --oneline && git status'
+    alias glo='git log --oneline'
 	alias glog='git log --oneline'
-    # glog with graph to visualize the branch entangelment 
-	alias ggra='git log --decorate --graph --oneline'
-	alias gslog='glog && gsts'
 
 	# Git tags 
         # List local tags
@@ -81,8 +81,13 @@
 
 	# Git commits
 		alias ga='git add'
+        # Commit file specify path to stage and commit it directly
 		alias gco='git commit'
-		alias gca="git commit -a"
+        # Commits all files in repo 
+		alias gca='git add -A && git commit'
+        # Commits all tracked files in repo
+        alias gct='git commit -a'
+
 		alias gcam='git commit --amend'
 		
 	# Git push & pulls
@@ -708,6 +713,50 @@
     }
 
 	# Git branch funcs
+    gd(){ # Git diff args => for ignoing
+        declare -a gdiffs=()
+        declare -A flags_hm=(
+                           ["-flgs"]="-flgs" 
+                           ["-nm"]="--name-only"
+                           ["--name-only"]="--name-only")
+
+        if [[ "$#" -gt "0" ]]; then
+            for i in "$@"; do
+            
+                if [[ "$i" = "-flgs" ]]; then
+                    my_sep
+                    printf "FLAGS:\n\n" 
+                    for key in "${!flags_hm[@]}"; do
+                        echo "$key => ${flags_hm[$key]}"
+                    done
+                    my_sep
+                    return 0;
+                fi
+
+                if [[ -v flags_hm["$i"] && "$i" != flags_hm["-flgs"] ]]; then
+                    gdiffs+=("--name-only")
+                fi
+            done
+
+            set +H
+            set +f
+            for i in "$@"; do
+                if [[ ! -v flags_hm["$i"] ]]; then
+                    gdiffs+=(":!/*$i")
+                fi
+            done
+            set -H
+            set -f
+        else
+            printf "Send -flgs to get flags!\nOBS arguments become ignored, Adding * at the end will make *ignored*\n\n"
+            gdiffs+=("$(git rev-parse --show-toplevel)")
+        fi
+
+
+        printf "Command (REMEBER to '' ignores if using in terminal):\n%s\n\n" "git diff '${gdiffs[*]}'"
+        git diff "${gdiffs[@]}"
+    }
+
 	my_git_sync_remote_branches(){ # Removes all branches that has been deleted on remote
 		branches="git branch -d"
 
