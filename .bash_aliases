@@ -54,22 +54,35 @@
 
 # GIT aliases
 	alias g='git'
-	# See files in a commit
+    # Get root of git repo
+    alias gr='git rev-parse --show-toplevel'
+    # Git go to root of repo
+    alias ggr='pushd $(git rev-parse --show-toplevel)'
+
+	# See files in a commit E.g HEAD~1
 	alias gnm='git diff-tree --name-only --pretty -r'
+    # Names of files that have a diff
+    alias gdnm='git diff --name-only'
+    #Git diff excluding glob char mby make func
+    alias gdf="git diff ':!/*lock'"
+    
 	alias gsts='git status'
-	alias glog='git log --oneline'
 	alias gal='git log'
-	alias gslog='glog && gsts'
+	alias glog='git log --oneline'
+    # glog with graph to visualize the branch entangelment 
 	alias ggra='git log --decorate --graph --oneline'
+	alias gslog='glog && gsts'
 
 	# Git tags 
-		alias gstag='git tag -n'
+        # List local tags
+		alias glt='git tag -n'
+        # List remote tags
 		alias grt='git ls-remote --tags origin'
 
 	# Git commits
 		alias ga='git add'
 		alias gco='git commit'
-		alias gca="git add . && git commit"
+		alias gca="git commit -a"
 		alias gcam='git commit --amend'
 		
 	# Git push & pulls
