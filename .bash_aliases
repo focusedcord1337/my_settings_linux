@@ -17,7 +17,8 @@
     alias chawk='$my_man_ed $my_man/awk_cheat_sheet.md'
     alias batman='$my_man_ed $my_man/batman.md'
     alias mcuxpresso='$my_man_ed $my_man/MCUXPresso.md'
-
+    alias man_colors='$my_man_ed $my_man/man_colors.md'
+    
 # Battery commands 
     # List battery info
     alias batinfo='upower -i $(upower -e | grep BAT)'
@@ -784,5 +785,35 @@
 		fi
 	}
 
+# Colors
+    # See my own man or E.g man console_codes man 5 terminfo man tput ... 
+    colors(){ # Print all 256 colors or 1
+        # ANSI Colors supported in terminal
+        local n_colors="$(tput colors)"
+        local i clr_code
+
+        if [[ "$#" -gt "0" ]]; then
+            for i in "$@"; do
+                # If arg is digits only and in supported range
+                if [[ "$i" =~ ^[0-9]+$ && "$i" -le  "$n_colors" ]]; then
+                    local raw_code="$(tput setaf "$i")"
+                    local printable_code="${raw_code//$'\e'/\\033}"
+                    local ps1_code="\\[$printable_code\\]"
+                    printf '%s[%-3d]:\tPortabel: %-16s\tPS1:\t%s\033[0m\n' "$raw_code" "$i" "$printable_code"  "$ps1_code"
+                fi         
+            done
+        else
+            if [[ "$n_colors" =~ ^[0-9]+$ ]]; then
+                printf "$n_colors"
+                for ((i = 0; i < n_colors; i++)); do
+                    local raw_code="$(tput setaf "$i")"
+                    local printable_code="${raw_code//$'\e'/\\033}"
+                    local ps1_code="\\[$printable_code\\]"
+                    printf '%s[%-3d]:\tPortabel: %-16s  PS1: %s\033[0m\n' "$raw_code" "$i" "$printable_code"  "$ps1_code"
+                done
+                printf '\e[0m'
+            fi
+        fi
+    }
 # Uppdate PS1 to include git branch if inside repo
 	export PS1="${PS1%\\\$*}\[\033[38;5;14m\]\$(my_parse_git_branch)\[\033[00m\]\$ "
