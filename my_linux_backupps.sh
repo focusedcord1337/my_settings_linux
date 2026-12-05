@@ -55,9 +55,14 @@ if [[ -z "$(git status --porcelain)" ]]; then # -z checks if str from git status
     exit 0
 else
     git diff
+    git diff --name-only
+    
     # Add msg to commit if not just pressing enter
     read -p "📔 Optional commit msg: " commit_msg
-    if [[ "${#commit_msg}" -gt 0 ]]; then
+
+    if [[ "$commit_msg" = "skip" ]]; then
+        exit 0
+    elif [[ "${#commit_msg}" -gt 0 ]]; then
         commit_msg="  | $commit_msg"
     fi
 fi
