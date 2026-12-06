@@ -190,7 +190,7 @@
 		my_sep
 	}
 
-	my_unit(){ # Function that prints out unit or convert a number based in unit
+	unit(){ # Function that prints out unit or convert a number based in unit
 		
 		if [[ $# -eq 0 ]]; then
 			printf "%s\n" \
@@ -354,7 +354,7 @@
 		du -sh $1 | sort -h
 	}
 
-	my_cmpl(){ # Compiling c or c++ file using gcc | g++ can take in includes aswell
+	cmpl(){ # Compiling c or c++ file using gcc | g++ can take in includes aswell
 		my_sep
 		cmpler=""
 		printf "Arg1 = main.CXX, Arg [...] is include paths\n\n"
@@ -562,7 +562,7 @@
 		fi
 	}
 
-	my_aliases_grep() { # Function to grep aliases and get their doc if any
+	grep_aliases() { # Function to grep aliases and get their doc if any
 		if [[ "$#" -eq 0 ]]; then
 			printf "Need at least 1 arg to search for regex\n\n"
 			return 1
@@ -594,7 +594,7 @@
 		' ~/.bash_aliases
 	}
 
-	my_pre_pend(){ # Add's prefix to files
+	pre_pend(){ # Add's prefix to files
 		if [[ "$#" -gt 1 ]]; then
 			ls $1 | while read -r file; do mv -- "$1/$file" "$1/$2$file"; done
 		else
@@ -603,7 +603,7 @@
 
 	}
 
-	my_de_pre_pend(){ # Function to remove prefix
+	de_pre_pend(){ # Function to remove prefix
 		if [[ "$#" -gt 1 ]]; then
 			ls $1 | while read -r file; do mv -- "$1/$file" "$1/${file#$2}" 2>/dev/null; done
 		else
@@ -612,7 +612,7 @@
 	}
 
 	# Regex files
-	my_regex_ls(){ # Function that gives a dir with files containing $1 can customize depth in $2
+	ls_regex(){ # Function that gives a dir with files containing $1 can customize depth in $2
 
 		if [[ "$#" -lt "1" ]]; then
 			printf "Need too send in atleast 1 arg in order [regex, feilds, ...]\n\n"
@@ -642,7 +642,7 @@
 		fi
 	}
 
-	my_mv_w_regx(){ # Function that moves dirs/files from . if having regex inside it E.g moving all prodjecta that has #include <Arduino.h> in it  
+	mv_w_regx(){ # Function that moves dirs/files from . if having regex inside it E.g moving all prodjecta that has #include <Arduino.h> in it  
 
 		if [[ "$#" -lt "2" ]]; then
 			my_sep "="
@@ -689,7 +689,7 @@
 		fi
 	}
 
-	my_rm_empty_tmps(){ # Rm empty files and shows word count of non empty once matching a pattern
+	rm_empty_tmps(){ # Rm empty files and shows word count of non empty once matching a pattern
 		find ~/ -type f -name ".*.tmp" -exec sh -c 'for f; do [ ! -s "$f" ] && echo "0 $f (Deleted)" && rm -i "$f" || wc -w "$f"; done' _ {} +
 	}
 
@@ -757,7 +757,7 @@
         git diff "${gdiffs[@]}"
     }
 
-	my_git_sync_remote_branches(){ # Removes all branches that has been deleted on remote
+	gsync_remote_branches(){ # Removes all branches that has been deleted on remote
 		branches="git branch -d"
 
 		if [[ "$#" -gt "0" ]]; then
