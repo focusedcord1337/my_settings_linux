@@ -32,7 +32,6 @@
 	alias os_v='lsb_release -a'
 	alias penv='printenv | less'
 	alias pzombie='ps -ef | grep defunct'
-	alias pfuncs='declare -F'
 
 # MEMORY aliases
 	alias df='df -h'
@@ -129,7 +128,7 @@
     # Run this if platformio wont auto launch it when upploading
     alias teensy_loader='~/.platformio/packages/tool-teensy/teensy'
 
-# Functions
+# Functions    
 	my_sys_info(){ # print desired sys info
 		printf "Date: "
 		date +%F
@@ -163,9 +162,9 @@
 	}
 
 	my_sep(){ #Prints seperator
-			sep="_" 
-			ldiv=""
-			width=$(tput cols) # or width=$(tput cols) to always adapt to screen width growing
+			local sep="_" 
+			local ldiv=""
+			local width=$(tput cols) # or width=$(tput cols) to always adapt to screen width growing
 			# OBS ternary opp just for intergers!
 			# (( $(tput cols) < $stdwidth  ? ( width = $(tput cols) ) : (width = $stdwidth))) 
 			
@@ -799,21 +798,58 @@
                     local raw_code="$(tput setaf "$i")"
                     local printable_code="${raw_code//$'\e'/\\033}"
                     local ps1_code="\\[$printable_code\\]"
-                    printf '%s[%-3d]:\tPortabel: %-16s\tPS1:\t%s\033[0m\n' "$raw_code" "$i" "$printable_code"  "$ps1_code"
+                    printf '%s[%d]:\tPortabel: %-16s\tPS1:\t%s\033[0m\n' "$raw_code" "$i" "$printable_code"  "$ps1_code"
                 fi         
             done
         else
             if [[ "$n_colors" =~ ^[0-9]+$ ]]; then
-                printf "$n_colors"
                 for ((i = 0; i < n_colors; i++)); do
                     local raw_code="$(tput setaf "$i")"
                     local printable_code="${raw_code//$'\e'/\\033}"
                     local ps1_code="\\[$printable_code\\]"
-                    printf '%s[%-3d]:\tPortabel: %-16s  PS1: %s\033[0m\n' "$raw_code" "$i" "$printable_code"  "$ps1_code"
+                    printf '%s[%d]:\tPortabel: %-16s  PS1: %s\033[0m\n' "$raw_code" "$i" "$printable_code"  "$ps1_code"
                 done
                 printf '\e[0m'
             fi
         fi
     }
+
+# Meta functions
+    lsfuncs(){
+        local fg_clr="\033[38;5;147m"
+        local bg_clr="\033[48;5;232m"
+        local reset_clr="\033[0m"
+        local width=$(tput cols)
+
+        if [[ "$#" -gt "0" ]]; then
+            count=0
+            declare -a func_matches
+            for i in "$@"; do
+                    tmp="$(declare -F | grep -vE "^declare -f (_)" | awk '{print $3}' | grep "$i")"
+                    
+                    if [[ "${#tmp}" -gt "0" ]]; then 
+                        ((count++))
+                    fi
+                    func_matches+=($tmp)
+            done
+            # End func if matches found else print all user defined funcs
+            if [[ "$count" -gt 0 ]]; then
+                printf "$bg_clr$fg_clr%-${width}s$reset_clr\n" "${func_matches[@]}" | sort -u
+                return 0;
+            fi
+        fi
+        # Pipe all funcs into awk and print all the non _* funcs in colors above
+        declare -F | awk -v bg=$bg_clr -v fg=$fg_clr -v rclr=$reset_clr -v WIDTH=$width '$3 !~ /^_/ { printf "%s%s%-*s%s", bg, fg,WIDTH, $3, rclr}' 
+    }
+
+    where_func(){ # See where function is defined
+        
+        if [[ "$#" -gt "0" ]]; then
+            for i in "$@"; do
+                grep -rnE "^\s*(function\s+)?$i(\s*\(\))?" ~/.bash_aliases ~/.bashrc ~/.bash_profile ~/.profile ~/.bashrc.d ~/.config/bash ~/scripts 2>/dev/null
+            done
+        fi
+    }
+
 # Uppdate PS1 to include git branch if inside repo
 	export PS1="${PS1%\\\$*}\[\033[38;5;14m\]\$(my_parse_git_branch)\[\033[00m\]\$ "
