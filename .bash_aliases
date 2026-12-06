@@ -129,6 +129,37 @@
     alias teensy_loader='~/.platformio/packages/tool-teensy/teensy'
 
 # Functions    
+
+# Colors
+    # See my own man or E.g man console_codes man 5 terminfo man tput ... 
+    colors(){ # Print all 256 colors or 1
+        # ANSI Colors supported in terminal
+        local n_colors="$(tput colors)"
+        local i clr_code
+
+        if [[ "$#" -gt "0" ]]; then
+            for i in "$@"; do
+                # If arg is digits only and in supported range
+                if [[ "$i" =~ ^[0-9]+$ && "$i" -le  "$n_colors" ]]; then
+                    local raw_code="$(tput setaf "$i")"
+                    local printable_code="${raw_code//$'\e'/\\033}"
+                    local ps1_code="\\[$printable_code\\]"
+                    printf '%s[%d]:\tPortabel: %-16s\tPS1:\t%s\033[0m\n' "$raw_code" "$i" "$printable_code"  "$ps1_code"
+                fi         
+            done
+        else
+            if [[ "$n_colors" =~ ^[0-9]+$ ]]; then
+                for ((i = 0; i < n_colors; i++)); do
+                    local raw_code="$(tput setaf "$i")"
+                    local printable_code="${raw_code//$'\e'/\\033}"
+                    local ps1_code="\\[$printable_code\\]"
+                    printf '%s[%d]:\tPortabel: %-16s  PS1: %s\033[0m\n' "$raw_code" "$i" "$printable_code"  "$ps1_code"
+                done
+                printf '\e[0m'
+            fi
+        fi
+    }
+
 	my_sys_info(){ # print desired sys info
 		printf "Date: "
 		date +%F
@@ -611,7 +642,31 @@
 		fi
 	}
 
-	# Regex files
+    fnm_clean(){ # Cleans fikle names from !#
+        if [[ "$#" -eq "0" ]]; then
+            printf "Need to send in atleast 1 arg: [what file to change]\nRemeber to \"glob\" is using regex pattern"
+        else
+            shopt -s extglob
+
+            for f in "$@"; do
+
+                local d="$(dirname -- "$f")"
+                new="$(basename -- "$f")"
+                
+                new="${f//&/and}"
+                new="${new//[^a-zA-Z0-9._-\/]/_}"
+                new="${new//+(_)/_}"
+
+                new="${new//_./.}"
+                new="${new%_}"
+                new="${new#_}"
+                
+                [ "$f" != "$new" ] && mv -n -- "$f" "$d/$new"
+            done
+        fi    
+    }
+
+# Regex files
 	ls_regex(){ # Function that gives a dir with files containing $1 can customize depth in $2
 
 		if [[ "$#" -lt "1" ]]; then
@@ -712,7 +767,7 @@
         fi
     }
 
-	# Git branch funcs
+# Git branch funcs
     gd(){ # Git diff args => for ignoing
         declare -a gdiffs=()
         declare -A flags_hm=(
@@ -783,36 +838,6 @@
 		echo " ($(git branch --show-current 2>/dev/null))"
 		fi
 	}
-
-# Colors
-    # See my own man or E.g man console_codes man 5 terminfo man tput ... 
-    colors(){ # Print all 256 colors or 1
-        # ANSI Colors supported in terminal
-        local n_colors="$(tput colors)"
-        local i clr_code
-
-        if [[ "$#" -gt "0" ]]; then
-            for i in "$@"; do
-                # If arg is digits only and in supported range
-                if [[ "$i" =~ ^[0-9]+$ && "$i" -le  "$n_colors" ]]; then
-                    local raw_code="$(tput setaf "$i")"
-                    local printable_code="${raw_code//$'\e'/\\033}"
-                    local ps1_code="\\[$printable_code\\]"
-                    printf '%s[%d]:\tPortabel: %-16s\tPS1:\t%s\033[0m\n' "$raw_code" "$i" "$printable_code"  "$ps1_code"
-                fi         
-            done
-        else
-            if [[ "$n_colors" =~ ^[0-9]+$ ]]; then
-                for ((i = 0; i < n_colors; i++)); do
-                    local raw_code="$(tput setaf "$i")"
-                    local printable_code="${raw_code//$'\e'/\\033}"
-                    local ps1_code="\\[$printable_code\\]"
-                    printf '%s[%d]:\tPortabel: %-16s  PS1: %s\033[0m\n' "$raw_code" "$i" "$printable_code"  "$ps1_code"
-                done
-                printf '\e[0m'
-            fi
-        fi
-    }
 
 # Meta functions
     lsfuncs(){
