@@ -4,6 +4,8 @@ GITHUB_REPO_URL="git@github.com:focusedcord1337/my_settings_linux.git"
 
 REPO_DIR="$HOME/my_settings_linux"
 
+echo "=== 🐧 Backupping Linux settings/config files ($REPO_DIR) ==="
+
 # Creat dir if there is none and initilize Git repo
 if [ ! -d "$REPO_DIR/.git" ]; then
     echo "📁 Initialzing local Git-archive..."
@@ -19,8 +21,6 @@ fi
 
 git pull
 
-# Dump from media-keys/ instead of custom-keybindings/ to get index-listan
-echo "=== 🐧 Backupping Linux settings/config files ==="
 
 echo "📦 Saving terminal profiles files..."
 dconf dump /org/gnome/terminal/legacy/profiles:/ > terminal_profiles.dconf || echo "⚠️ No gnome terminal profil found!"
@@ -28,9 +28,10 @@ dconf dump /org/gnome/terminal/legacy/profiles:/ > terminal_profiles.dconf || ec
 echo "📦 Saving bash aliases ..."
 cp ~/.bash_aliases -t . || echo "⚠️ Could not find .bash_aliases"
 
-echo "📦 Saving bash profil ..."
+echo "📦 Saving bash profile ..."
 cp ~/.bash_profile -t . || echo "⚠️ Could not find .bash_profile"
 
+# Dump from media-keys/ instead of custom-keybindings/ to get index-listan
 echo "⚙️  Saving custom shorcuts ..."
 dconf dump /org/gnome/settings-daemon/plugins/media-keys/ > "$REPO_DIR/custom-shortcuts.txt" || echo "⚠️ No custom shortcut keybinds found!"
 
@@ -59,10 +60,10 @@ else
     
     # Add msg to commit if not just pressing enter
     read -p "📔 Optional commit msg: " commit_msg
-
     if [[ "$commit_msg" = "skip" ]]; then
+        printf "\n🚫  Changes NOT commited!\n\n"
         exit 0
-    elif [[ "${#commit_msg}" -gt 0 ]]; then
+    elif [[ "$commit_msg" -gt 0 ]]; then
         commit_msg="  | $commit_msg"
     fi
 fi
@@ -71,6 +72,6 @@ echo "🚀 Sending changes to GitHub..."
 
 git add .
 git commit -m "🐧 Uppdating Linux settings: $(date +'%Y-%m-%d %H:%M') $commit_msg"
-git push -u origin main --force
+git push -u origin main --force-with-lease
 
 echo "✅ Everything uploaded to GitHub!"
