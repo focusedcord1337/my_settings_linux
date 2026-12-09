@@ -10,14 +10,23 @@
 
 # My mans
     export my_man="$HOME/my_linux/man"
-	export my_man_ed='nano'
-    alias lnxs='$my_man_ed $my_man/usefull_comands.md'
-	alias gcmnd='$my_man_ed $my_man/my_linux/man/git_commands.md'
-	alias vs='$my_man_ed $my_man/vs_code.md'
-    alias chawk='$my_man_ed $my_man/awk_cheat_sheet.md'
-    alias batman='$my_man_ed $my_man/batman.md'
-    alias mcuxpresso='$my_man_ed $my_man/MCUXPresso.md'
-    alias man_colors='$my_man_ed $my_man/man_colors.md'
+	
+    if [[ -x "/snap/bin/obsidian" ]] || snap list obsidian &> /dev/null; then
+        export my_man_ed='obsidian'
+        alias all_mans='$my_man'
+    elif command -v code &> /dev/null; then 
+        export my_man_ed='code'
+    else
+        export my_man_ed='nano'
+    fi
+
+    alias lnxs='$my_man_ed        "$my_man/usefull_comands.md" '
+    alias gcmnd='$my_man_ed       "$my_man/git_commands.md"    '
+    alias vs='$my_man_ed          "$my_man/vs_code.md"         '
+    alias chawk='$my_man_ed       "$my_man/awk_cheat_sheet.md" '
+    alias batman='$my_man_ed      "$my_man/batman.md"          '
+    alias mcuxpresso='$my_man_ed  "$my_man/MCUXPresso.md"      '
+    alias man_colors='$my_man_ed  "$my_man/man_colors.md"      '
     
 # Battery commands 
     # List battery info
