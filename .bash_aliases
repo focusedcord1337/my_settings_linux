@@ -98,7 +98,7 @@
         alias gct='git commit -a'
 
 		alias gcam='git commit --amend'
-		
+
 	# Git push & pulls
 		# pulls repo 
 		alias pu='git pull'
@@ -113,6 +113,7 @@
 	# Git switch
 		alias gsw='git switch'
 		alias gswm='git switch main || git switch master'
+
 		alias gswl='git switch -' 
 
 		alias gbm='git switch main || git switch master && git pull'
@@ -140,6 +141,7 @@
 # Functions    
 
 # Colors
+    export reset_color="\033[00m"
     # See my own man or E.g man console_codes man 5 terminfo man tput ... 
     colors(){ # Print all 256 colors or 1
         # ANSI Colors supported in terminal
@@ -816,7 +818,6 @@
             gdiffs+=("$(git rev-parse --show-toplevel)")
         fi
 
-
         printf "Command (REMEBER to '' ignores if using in terminal):\n%s\n\n" "git diff '${gdiffs[*]}'"
         git diff "${gdiffs[@]}"
     }
@@ -885,5 +886,53 @@
         fi
     }
 
+# Completions
+    init_git_completions(){ # Sets git completions for aliases
+        
+        if [[ -f /usr/share/bash-completion/completions/git ]]; then
+            source /usr/share/bash-completion/completions/git
+
+            __git_complete g __git_main
+
+            declare -a git_comletions_switch=( [0]="gsw" [1]="gbc" )
+            declare -a git_comletions_branch=( [0]="gb" [1]="grso" )
+            declare -a git_comletions_status=( [0]="gsts" [1]="gls" )
+            declare -a git_comletions_commit=( [0]="gco" [1]="gca" [2]="gct" [3]="gcam" )
+            declare -a git_comletions_diff=( [0]=" gnm" [1]="gdnm" [2]="gdf" )
+            declare -a git_comletions_push=( [0]="ppu" [1]="gpust" )
+            declare -a git_comletions_pull=( [0]="pu" [1]="gbm" )
+            declare -a git_comletions_log=( [0]="gl" [1]="glo" [2]="glog" )
+            declare -a git_comletions_add=( [0]="ga" )
+            
+            declare -A g_completions=(
+                    ["switch"]="git_comletions_switch"
+                    ["branch"]="git_comletions_branch"
+                    ["status"]="git_comletions_status"
+                    ["commit"]="git_comletions_commit"
+                    ["diff"]="git_comletions_diff"
+                    ["push"]="git_comletions_push"
+                    ["pull"]="git_comletions_pull"
+                    ["log"]="git_comletions_log"
+                    ["add"]="git_comletions_add"
+                )
+
+            for key in "${!g_completions[@]}"; do
+                printf "\nKey: %s\tContent: %s\n" "$key" "${g_completions[$key]}"
+
+                declare -n nested_arr="${g_completions[$key]}"
+
+                for alias in "${nested_arr[@]}"; do
+                    printf "Command: %s\n" "__git_complete ${alias} _git_${key}"
+                    __git_complete "${alias}" _git_"${key}"
+                done
+            done
+        else 
+        local red_text="\033[91m"
+        printf "\n${red_text}Error %s ${reset_color}\n" 'Cant find git completions file!'
+        fi
+    }
+
+init_git_completions
+
 # Uppdate PS1 to include git branch if inside repo
-	export PS1="${PS1%\\\$*}\[\033[38;5;14m\]\$(my_parse_git_branch)\[\033[00m\]\$ "
+	export PS1="${PS1%\\\$*}\[\033[38;5;14m\]\$(my_parse_git_branch)\[$reset_color\]\$ "
