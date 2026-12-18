@@ -785,28 +785,36 @@
         declare -A flags_hm=( # Init with sepcial flags
                            ["-flags"]="-flgs" 
                            ["-nm"]="--name-only"
-                           ["-ignore"]="-i")
+                           ["-ignore"]="-i"
+                           ["-verbose"]="-v")
+
         mapfile -t git_branches < <(git for-each-ref --format='%(refname:short)' refs/heads/ refs/remotes/)
-        toggel_ignore="n"
+        local toggel_ignore="n"
+        local verbose_gd="n"
 
         if [[ "$#" -gt "0" ]]; then
             for arg in "$@"; do
                 # Show all flags and exit
                 if [[ "$arg" == "-flags" || "$arg" = "${flags_hm[-flags]}" ]]; then 
                     my_sep
-                    printf "Special FLAGS:\n\n"
+                    printf "Special FLAGS (Also git diff flags work):\n\n"
                     for key in "${!flags_hm[@]}"; do
                         echo "$key => ${flags_hm[$key]}"
                     done
-                    my_sep
-                    return 0;
+                    my_sep; return 0;
                 fi
+
+                [[ "$arg" == "-verbose" || "$arg" = "${flags_hm[-verbose]}" ]] &&  verbose_gd="y"
 
                 if [[ "$toggel_ignore" == "n" && "$arg" == "-ignore" || "$arg" == "${flags_hm[-ignore]}" ]]; then
                     toggel_ignore="y"
-                elif [[ -v flags_hm["$arg"] && "$arg" != flags_hm["-flags"] ]]; then
+
+                # Add a "special flag"
+                elif [[ -v flags_hm["$arg"] && "$arg" != "flags_hm["-flags"]" ]]; then
                     gdiffs+=("${flags_hm[$arg]}")
-                elif [[ "${arg:0:1}" == "-"  ]]; then
+                
+                # Add a regular git diff flag
+                elif [[ "${arg:0:1}" == "-" ]]; then
                     gdiffs+=("$arg")
                 fi
             done
@@ -816,20 +824,20 @@
 
             for arg in "$@"; do
                 if [[ ! "${arg:0:1}" == "-" ]]; then
-
                     local is_branch
                     is_branch="0"
-
                     for gbranch in "${git_branches[@]}"; do
                         if [[ "$arg" == "$gbranch" ]]; then
-                            the_branches+=("$arg"); is_branch="1"; echo "Branch match: $arg == $gbranch"; break;
+                            [[ "$verbose_gd" == "y" ]] && echo "Branch match: $arg == $gbranch";
+
+                            the_branches+=("$arg"); is_branch="1"; break;
                         fi
                     done
                     
                     [[ "$is_branch" == "1" ]] && continue
 
                     if [[ "$toggel_ignore" == "y"  ]]; then
-                        echo "ignore $arg"
+                        [[ "$verbose_gd" == "y" ]] && echo "ignore $arg"
                         gdiffs+=(":!/*$arg")
                     else
                         gdiffs+=("$arg")
@@ -843,8 +851,8 @@
             gdiffs+=("$(git rev-parse --show-toplevel)")
         fi
 
-        echo "Command (REMEBER to '' ignores if using in terminal):"
-        printf "git diff"; printf " %s" "${the_branches[@]}" "${gdiffs[@]}"; printf "\n\n"
+        [[ "$verbose_gd" == "y" ]] && echo "Command (REMEBER to '' ignores if using in terminal):"
+        [[ "$verbose_gd" == "y" ]] && printf "git diff" && printf " %s" "${the_branches[@]}" "${gdiffs[@]}" && printf "\n\n"
 
         git diff "${the_branches[@]}" "${gdiffs[@]}"
     }
