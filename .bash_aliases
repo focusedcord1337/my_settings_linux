@@ -149,13 +149,13 @@
         local i clr_code
 
         if [[ "$#" -gt "0" ]]; then
-            for i in "$@"; do
+            for arg in "$@"; do
                 # If arg is digits only and in supported range
-                if [[ "$i" =~ ^[0-9]+$ && "$i" -le  "$n_colors" ]]; then
-                    local raw_code="$(tput setaf "$i")"
+                if [[ "$arg" =~ ^[0-9]+$ && "$arg" -le  "$n_colors" ]]; then
+                    local raw_code="$(tput setaf "$arg")"
                     local printable_code="${raw_code//$'\e'/\\033}"
                     local ps1_code="\\[$printable_code\\]"
-                    printf '%s[%d]:\tPortabel: %-16s\tPS1:\t%s\033[0m\n' "$raw_code" "$i" "$printable_code"  "$ps1_code"
+                    printf '%s[%d]:\tPortabel: %-16s\tPS1:\t%s\033[0m\n' "$raw_code" "$arg" "$printable_code"  "$ps1_code"
                 fi         
             done
         else
@@ -193,7 +193,7 @@
 		if [[ "$(($# + 0))" -gt 0 ]]; then
 			if [[ " $((0 + $1))" -gt 1 ]]; then
 				i=1
-				while [[ $i -lt "$1" ]]; do
+				while [[ "$i" -lt "$1" ]]; do
 					backing="../$backing" #echo $backing
 					((i++))
 				done
@@ -433,12 +433,12 @@
 						fi
 						
 						if [[ "$exstension" = ".$tmp" ]]; then
-							
 							objct+="${!in%.$tmp}.o "
 							o_files+=("${!in}")
 
 						elif [[ "$h_exstension" = ".$tmp" ]]; then
 							inp+="-I ${!in%/*} "
+
 						else 
 							inp+="-I ${!in} "
 						fi
@@ -781,17 +781,20 @@
 # Git branch funcs
     gd(){ # Git diff args => for ignoing
         declare -a gdiffs=()
-        declare -A flags_hm=(
-                           ["-flgs"]="-flgs" 
+        declare -a the_branches=()
+        declare -A flags_hm=( # Init with sepcial flags
+                           ["-flags"]="-flgs" 
                            ["-nm"]="--name-only"
-                           ["--name-only"]="--name-only")
+                           ["-ignore"]="-i")
+        mapfile -t git_branches < <(git for-each-ref --format='%(refname:short)' refs/heads/ refs/remotes/)
+        toggel_ignore="n"
 
         if [[ "$#" -gt "0" ]]; then
-            for i in "$@"; do
-            
-                if [[ "$i" = "-flgs" ]]; then
+            for arg in "$@"; do
+                # Show all flags and exit
+                if [[ "$arg" == "-flags" || "$arg" = "${flags_hm[-flags]}" ]]; then 
                     my_sep
-                    printf "FLAGS:\n\n" 
+                    printf "Special FLAGS:\n\n"
                     for key in "${!flags_hm[@]}"; do
                         echo "$key => ${flags_hm[$key]}"
                     done
@@ -799,27 +802,51 @@
                     return 0;
                 fi
 
-                if [[ -v flags_hm["$i"] && "$i" != flags_hm["-flgs"] ]]; then
-                    gdiffs+=("--name-only")
+                if [[ "$toggel_ignore" == "n" && "$arg" == "-ignore" || "$arg" == "${flags_hm[-ignore]}" ]]; then
+                    toggel_ignore="y"
+                elif [[ -v flags_hm["$arg"] && "$arg" != flags_hm["-flags"] ]]; then
+                    gdiffs+=("${flags_hm[$arg]}")
+                elif [[ "${arg:0:1}" == "-"  ]]; then
+                    gdiffs+=("$arg")
                 fi
             done
 
             set +H
             set +f
-            for i in "$@"; do
-                if [[ ! -v flags_hm["$i"] ]]; then
-                    gdiffs+=(":!/*$i")
+
+            for arg in "$@"; do
+                if [[ ! "${arg:0:1}" == "-" ]]; then
+
+                    local is_branch
+                    is_branch="0"
+
+                    for gbranch in "${git_branches[@]}"; do
+                        if [[ "$arg" == "$gbranch" ]]; then
+                            the_branches+=("$arg"); is_branch="1"; echo "Branch match: $arg == $gbranch"; break;
+                        fi
+                    done
+                    
+                    [[ "$is_branch" == "1" ]] && continue
+
+                    if [[ "$toggel_ignore" == "y"  ]]; then
+                        echo "ignore $arg"
+                        gdiffs+=(":!/*$arg")
+                    else
+                        gdiffs+=("$arg")
+                    fi
                 fi
             done
             set -H
             set -f
         else
-            printf "Send -flgs to get flags!\nOBS arguments become ignored, Adding * at the end will make *ignored*\n\n"
+            printf "Send -flgs to get flags!\nOBS using -i flag arguments become ignored from root of repo, Adding * at the end will make *ignored*\n\n"
             gdiffs+=("$(git rev-parse --show-toplevel)")
         fi
 
-        printf "Command (REMEBER to '' ignores if using in terminal):\n%s\n\n" "git diff '${gdiffs[*]}'"
-        git diff "${gdiffs[@]}"
+        echo "Command (REMEBER to '' ignores if using in terminal):"
+        printf "git diff"; printf " %s" "${the_branches[@]}" "${gdiffs[@]}"; printf "\n\n"
+
+        git diff "${the_branches[@]}" "${gdiffs[@]}"
     }
 
 	gsync_remote_branches(){ # Removes all branches that has been deleted on remote
@@ -859,8 +886,8 @@
         if [[ "$#" -gt "0" ]]; then
             count=0
             declare -a func_matches
-            for i in "$@"; do
-                    tmp="$(declare -F | grep -vE "^declare -f (_)" | awk '{print $3}' | grep "$i")"
+            for arg in "$@"; do
+                    tmp="$(declare -F | grep -vE "^declare -f (_)" | awk '{print $3}' | grep "$arg")"
                     
                     if [[ "${#tmp}" -gt "0" ]]; then 
                         ((count++))
@@ -880,8 +907,8 @@
     where_func(){ # See where function is defined
         
         if [[ "$#" -gt "0" ]]; then
-            for i in "$@"; do
-                grep -rnE "^\s*(function\s+)?$i(\s*\(\))?" ~/.bash_aliases ~/.bashrc ~/.bash_profile ~/.profile ~/.bashrc.d ~/.config/bash ~/scripts 2>/dev/null
+            for arg in "$@"; do
+                grep -rnE "^\s*(function\s+)?$arg(\s*\(\))?" ~/.bash_aliases ~/.bashrc ~/.bash_profile ~/.profile ~/.bashrc.d ~/.config/bash ~/scripts 2>/dev/null
             done
         fi
     }
@@ -898,7 +925,7 @@
             declare -a git_comletions_branch=( [0]="gb" [1]="grso" )
             declare -a git_comletions_status=( [0]="gsts" [1]="gls" )
             declare -a git_comletions_commit=( [0]="gco" [1]="gca" [2]="gct" [3]="gcam" )
-            declare -a git_comletions_diff=( [0]=" gnm" [1]="gdnm" [2]="gdf" )
+            declare -a git_comletions_diff=( [0]=" gnm" [1]="gdnm" [2]="gdf" [3]="gd" )
             declare -a git_comletions_push=( [0]="ppu" [1]="gpust" )
             declare -a git_comletions_pull=( [0]="pu" [1]="gbm" )
             declare -a git_comletions_log=( [0]="gl" [1]="glo" [2]="glog" )
@@ -917,18 +944,15 @@
                 )
 
             for key in "${!g_completions[@]}"; do
-                printf "\nKey: %s\tContent: %s\n" "$key" "${g_completions[$key]}"
-
                 declare -n nested_arr="${g_completions[$key]}"
 
                 for alias in "${nested_arr[@]}"; do
-                    printf "Command: %s\n" "__git_complete ${alias} _git_${key}"
                     __git_complete "${alias}" _git_"${key}"
                 done
             done
         else 
-        local red_text="\033[91m"
-        printf "\n${red_text}Error %s ${reset_color}\n" 'Cant find git completions file!'
+            local red_text="\033[91m"
+            printf "\n${red_text}Error %s ${reset_color}\n" 'Cant find git completions file!'
         fi
     }
 
