@@ -778,6 +778,36 @@
         fi
     }
 
+    pdfs(){ # Can turn pdfs to text
+        if [[ "$#" -gt "0" ]]; then
+            declare -a pdf_paths=() pdf_names=()
+            
+            for arg in "$@"; do
+            
+                [[ -d "$arg" ]] && pdf_paths+=("$arg") && continue
+                [[ -d "$arg" ]] && pdf_paths+=("$arg") && continue
+                [[ "${arg: -4}" == ".pdf" ]] && pdf_names+=("$arg") || pdf_names+=("$arg".pdf) 
+            done
+            
+            # echo "Len of dir arr: ${#pdf_paths}"
+            # echo "Len of names arr: ${#pdf_names}"
+
+            # If no paths or names found make defualt
+            [[ "${#pdf_paths}" -eq "0" ]] && pdf_paths+=("./")
+            [[ "${#pdf_names}" -eq "0" ]] && pdf_names+=("*.pdf")
+
+            # printf "%s\n" "Dirs: ${pdf_paths[@]}"
+            # printf "%s\n" "Names: ${pdf_names[@]}"
+
+            for nm in "${pdf_names[@]}"; do
+                find "${pdf_paths[@]}" -type f -iname "$nm" | xargs -I {} bash -c 'printf "\n%s\n" "$1"; pdftotext "$1" -' "_" "{}"
+            done
+
+        else
+            my_sep "="; printf "Send in paths or .pdf names or regex for pdf matches as args\nDefault path/dir is ./ and files are *.pdf\n"; my_sep "="
+        fi   
+        
+    }
 # Git branch funcs
     gd(){ # Git diff args => for ignoing
         declare -a gdiffs=()
