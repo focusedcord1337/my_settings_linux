@@ -780,15 +780,60 @@
 
     pdfs(){ # Can turn pdfs to text
         if [[ "$#" -gt "0" ]]; then
-            declare -a pdf_paths=() pdf_names=()
             
+            declare -r is_flagged="y"
+            declare -a pdf_paths=() pdf_names=() 
+
+            declare -A flags_hm=( # Init with sepcial flags
+                    ["-flags"]="-flgs" 
+                    ["--name-only"]="-nm" 
+                    ["--tst"]="echo 'hello world'" 
+                    ["--search="]="-s=")
+                    # ["-ignore"]="-i"
+                    # ["-verbose"]="-v")
+            local keep_on='y'
+            local grep_pdf=''
             for arg in "$@"; do
-            
-                [[ -d "$arg" ]] && pdf_paths+=("$arg") && continue
-                [[ -d "$arg" ]] && pdf_paths+=("$arg") && continue
-                [[ "${arg: -4}" == ".pdf" ]] && pdf_names+=("$arg") || pdf_names+=("$arg".pdf) 
+                
+                # echo 
+                # printf "\t%s" "ARG: $arg" "LEN: $Len_ksearch" "split \% and #  ${arg%"${arg#"--search="}"} " # [${arg%"${arg#"${flags_hm["--search="]}"}"}]"
+                # echo 
+                    
+                # Show all flags and exit
+                if [[ "$arg" == "-flags" || "$arg" == "${flags_hm[-flags]}" ]]; then 
+                    my_sep "=" 
+                    printf "Special FLAGS :\n\n"                    
+                    for key in "${!flags_hm[@]}"; do
+                        echo "$key => ${flags_hm[$key]}"
+                    done; 
+                    my_sep "="; return 0;
+
+                # If key in -A arr 
+                elif [[ -v flags_hm["${arg%"${arg#"--search="}"}"] ]]; then 
+
+                    # echo "ARGUMENT Split: --search [${arg#"--search="}] -s [${arg#${flags_hm[--search=]}}]"
+    
+                    [[ "${flags_hm[--search=]}" == "${flags_hm["${arg%"${arg#"--search="}"}"]}" ]] && grep_pdf+="${arg#"--search="}|" && continue  
+                    flags_hm["$arg"]="y"
+
+                # If flag in -A arr 
+                elif [[ "${arg:0:1}" == "-" ]]; then
+                    local Len_ksearch="$(printf "%s" "--search" | wc -m)"
+                    [[ "${arg%"${arg#"${flags_hm["--search="]}"}"}" == "${flags_hm["--search="]}" ]] && grep_pdf+="${arg#"${flags_hm["--search="]}"}|" && continue
+                    
+                    for key in "${!flags_hm[@]}"; do
+                        [[ "$arg" == "${flags_hm["$key"]}" ]] && flags_hm["$key"]="y" && break
+                    done
+                else # Add to path or file array
+                    [[ -d "$arg" ]] && pdf_paths+=("$arg") && continue
+                    [[ "${arg: -4}" == ".pdf" ]] && pdf_names+=("$arg") || pdf_names+=("$arg".pdf) 
+                fi
+
             done
-            
+
+            [[ "${#grep_pdf}" -gt "0" ]] && grep_pdf="$grep_pdf" || grep_pdf='*' 
+            # echo "grep_pdf = $grep_pdf"
+
             # echo "Len of dir arr: ${#pdf_paths}"
             # echo "Len of names arr: ${#pdf_names}"
 
@@ -799,8 +844,10 @@
             # printf "%s\n" "Dirs: ${pdf_paths[@]}"
             # printf "%s\n" "Names: ${pdf_names[@]}"
 
+            [[ "${flags_hm["--name-only"]}" =~ "y" ]] && keep_on='n'
+
             for nm in "${pdf_names[@]}"; do
-                find "${pdf_paths[@]}" -type f -iname "$nm" | xargs -I {} bash -c 'printf "\n%s\n" "$1"; pdftotext "$1" -' "_" "{}"
+                find "${pdf_paths[@]}" -type f -iname "$nm" | xargs -I {} bash -c 'printf "\033[38;5;227m %s $reset_color\n\n" "$1" && [[ "$2" == "y" ]] && pdftotext $1 - | grep -E --color=always "$3"' "_" "{}" "$keep_on" "$grep_pdf"
             done
 
         else
@@ -808,6 +855,7 @@
         fi   
         
     }
+
 # Git branch funcs
     gd(){ # Git diff args => for ignoing
         declare -a gdiffs=()
@@ -825,7 +873,7 @@
         if [[ "$#" -gt "0" ]]; then
             for arg in "$@"; do
                 # Show all flags and exit
-                if [[ "$arg" == "-flags" || "$arg" = "${flags_hm[-flags]}" ]]; then 
+                if [[ "$arg" == "-flags" || "$arg" == "${flags_hm[-flags]}" ]]; then 
                     my_sep
                     printf "Special FLAGS (Also git diff flags work):\n\n"
                     for key in "${!flags_hm[@]}"; do
@@ -852,9 +900,9 @@
             set +H
             set +f
 
+            local is_branch
             for arg in "$@"; do
                 if [[ ! "${arg:0:1}" == "-" ]]; then
-                    local is_branch
                     is_branch="0"
                     for gbranch in "${git_branches[@]}"; do
                         if [[ "$arg" == "$gbranch" ]]; then
