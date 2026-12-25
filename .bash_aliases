@@ -788,17 +788,16 @@
                     ["-flags"]="-flgs" 
                     ["--name-only"]="-nm" 
                     ["--tst"]="echo 'hello world'" 
-                    ["--search="]="-s=")
-                    # ["-ignore"]="-i"
-                    # ["-verbose"]="-v")
+                    ["--search="]="-s="
+                    ["--verbose"]="-v")
+                    # ["-ignore"]="-i")
+
             local keep_on='y'
             local grep_pdf=''
             for arg in "$@"; do
                 
-                # echo 
-                # printf "\t%s" "ARG: $arg" "LEN: $Len_ksearch" "split \% and #  ${arg%"${arg#"--search="}"} " # [${arg%"${arg#"${flags_hm["--search="]}"}"}]"
-                # echo 
-                    
+                # printf "%s\n" "ARGUMENT: $arg, flags_hm[$arg] = ${flags_hm["$arg"]} Split: ${arg%"${arg#"--search="}"} "
+
                 # Show all flags and exit
                 if [[ "$arg" == "-flags" || "$arg" == "${flags_hm[-flags]}" ]]; then 
                     my_sep "=" 
@@ -809,31 +808,45 @@
                     my_sep "="; return 0;
 
                 # If key in -A arr 
-                elif [[ -v flags_hm["${arg%"${arg#"--search="}"}"] ]]; then 
-
-                    # echo "ARGUMENT Split: --search [${arg#"--search="}] -s [${arg#${flags_hm[--search=]}}]"
-    
-                    [[ "${flags_hm[--search=]}" == "${flags_hm["${arg%"${arg#"--search="}"}"]}" ]] && grep_pdf+="${arg#"--search="}|" && continue  
+                elif [[ -v flags_hm["$arg"] ]]; then 
                     flags_hm["$arg"]="y"
+                    [[ "--verbose" == "$arg" ]] && printf "ARG VERBOSE\n\n" 
+                
+                # If search flag found then add search word 
+                elif [[ -v flags_hm["${arg%"${arg#"--search="}"}"] ]]; then
+                    grep_pdf+="${arg#"--search="}|"
 
-                # If flag in -A arr 
-                elif [[ "${arg:0:1}" == "-" ]]; then
-                    local Len_ksearch="$(printf "%s" "--search" | wc -m)"
+                elif [[ "${arg:0:1}" == "-" ]]; then # If flag in -A arr element  
+
+                    # If search flag found then add search word 
                     [[ "${arg%"${arg#"${flags_hm["--search="]}"}"}" == "${flags_hm["--search="]}" ]] && grep_pdf+="${arg#"${flags_hm["--search="]}"}|" && continue
                     
                     for key in "${!flags_hm[@]}"; do
+                        # Toggel mode for flag
                         [[ "$arg" == "${flags_hm["$key"]}" ]] && flags_hm["$key"]="y" && break
                     done
-                else # Add to path or file array
+
+                else # Add to array for path or file
                     [[ -d "$arg" ]] && pdf_paths+=("$arg") && continue
                     [[ "${arg: -4}" == ".pdf" ]] && pdf_names+=("$arg") || pdf_names+=("$arg".pdf) 
                 fi
 
             done
 
-            [[ "${#grep_pdf}" -gt "0" ]] && grep_pdf="$grep_pdf" || grep_pdf='*' 
-            # echo "grep_pdf = $grep_pdf"
+            if [[ "${flags_hm["--name-only"]}" == "y" ]]; then 
+                keep_on='n'
+            
+            elif [[ "${#grep_pdf}" -eq "0" ]]; then
+                grep_pdf='*' 
+            fi
+            
+            [[ "${flags_hm["--verbose"]}" != "y" ]] && [[ "${grep_pdf: -1}" == '|' ]] && grep_pdf="${grep_pdf:: -1}"
 
+            printf "%s = %s " '${flags_hm["--verbose"]} = ' "${flags_hm["--verbose"]}"
+            printf "%s\n" '${grep_pdf: 0: -1} = ' "${grep_pdf: 0: -1}"
+            printf "%s\n" '$grep_pdf = ' "$grep_pdf"
+
+            # echo "grep_pdf = $grep_pdf"
             # echo "Len of dir arr: ${#pdf_paths}"
             # echo "Len of names arr: ${#pdf_names}"
 
@@ -843,8 +856,7 @@
 
             # printf "%s\n" "Dirs: ${pdf_paths[@]}"
             # printf "%s\n" "Names: ${pdf_names[@]}"
-
-            [[ "${flags_hm["--name-only"]}" =~ "y" ]] && keep_on='n'
+            read -p "Press to continue" tmp
 
             for nm in "${pdf_names[@]}"; do
                 find "${pdf_paths[@]}" -type f -iname "$nm" | xargs -I {} bash -c 'printf "\033[38;5;227m %s $reset_color\n\n" "$1" && [[ "$2" == "y" ]] && pdftotext $1 - | grep -E --color=always "$3"' "_" "{}" "$keep_on" "$grep_pdf"
