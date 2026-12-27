@@ -878,7 +878,8 @@
                                         red         =  "\033[1;31m"
                                         reset       =  "\033[00m"
                                         my_eol      =  "\033[0K"
-                    
+                                        verbose     = verbose == "y"
+
                                         printf "%s\n\n\t%s=== Page %d ===\n%s", background, blue, p, reset    
                                     }
                                     {
@@ -886,22 +887,17 @@
                                             p++
                                             if (p <= end) printf "%s\n\n\t%s=== Page %d ===\n\n%s", background, blue, p, reset
                                         }
-                                        
-                                        if ($0 != "") {
-                                            line=$0
 
-                                            if (verbose == "y") {
-                                                printf "%s%s%s : %s%d : %s%s", background, purpel, f_nm, yellow, NR, my_eol, reset
-                                            }
-                                            
-                                            if (pat != "") {
-                                                gsub(pat, background red "&" reset background white, line)
-                                            } 
-                                            
-                                            printf "%s%s%s%s\n%s", background, white, line, my_eol, reset
-                                        }
+                                        line=$0
+                                        
+                                        if (pat != "") { gsub(pat, background red "&" reset background white, line) }
+
+                                        if (verbose) { printf "%s%s%s : %s%d : %s%s", background, purpel, f_nm, yellow, NR, my_eol, reset }
+
+                                        if (pat == "" || $0 ~ pat || verbose )
+                                        {  printf "%s%s%s%s\n%s", background, white, line, my_eol, reset } 
                                     }
-                                    END { print }' 
+                                    END { print "" }' 
                             )"
                 fi
                 printf "%s" "$f_pdf"
