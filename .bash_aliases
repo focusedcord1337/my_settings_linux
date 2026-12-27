@@ -779,144 +779,140 @@
     }
 
     pdfs(){ # Can turn pdfs to text
-        if [[ "$#" -gt "0" ]]; then
-            
-            declare -r is_flagged="y"
-            declare -a pdf_paths=() pdf_names=() 
-            declare -A flags_hm=( # Init with sepcial flags
-                    ["-flags"]="-flgs" 
-                    ["--name-only"]="-nm" 
-                    ["--tst"]="echo 'hello world'" 
-                    ["--search="]="-s="
-                    ["--verbose"]="-v")
-                    # ["-ignore"]="-i")
+        if [[ "$#" -eq "0" ]]; then
+            my_sep "="; printf "Send in paths or .pdf names or regex for pdf matches as args\nDefault path/dir is ./ and files are *.pdf\n"; my_sep "="
+        fi
 
-            local keep_on='y'
-            local grep_pdf=''
+        declare -r is_flagged="y"
+        declare -a pdf_paths=() pdf_names=() 
+        declare -A flags_hm=( # Init with sepcial flags
+                ["-flags"]="-flgs" 
+                ["--name-only"]="-nm" 
+                ["--tst"]="echo 'hello world'" 
+                ["--search="]="-s="
+                ["--verbose"]="-v")
+                # ["-ignore"]="-i")
 
-            for arg in "$@"; do
-                
-                # printf "%s\n" "ARGUMENT: $arg, flags_hm[$arg] = ${flags_hm["$arg"]} Split: ${arg%"${arg#"--search="}"} "
+        local keep_on='y'
+        local grep_pdf=''
 
-                # Show all flags and exit
-                if [[ "$arg" == "-flags" || "$arg" == "${flags_hm[-flags]}" ]]; then 
-                    my_sep "=" 
-                    printf "Special FLAGS :\n\n"                    
-                    for key in "${!flags_hm[@]}"; do
-                        echo "$key => ${flags_hm[$key]}"
-                    done; 
-                    my_sep "="; return 0;
+        for arg in "$@"; do
 
-                # If key in -A arr 
-                elif [[ -v flags_hm["$arg"] ]]; then 
-                    flags_hm["$arg"]="y"
+            # Show all flags and exit
+            if [[ "$arg" == "-flags" || "$arg" == "${flags_hm[-flags]}" ]]; then 
+                my_sep "=" 
+                printf "Special FLAGS :\n\n"                    
+                for key in "${!flags_hm[@]}"; do
+                    echo "$key => ${flags_hm[$key]}"
+                done; my_sep "="; return 0;
+
+            # If key in -A arr 
+            elif [[ -v flags_hm["$arg"] ]]; then 
+                flags_hm["$arg"]="y"
+
+            # If search flag found then add search word 
+            elif [[ -v flags_hm["${arg%"${arg#"--search="}"}"] ]]; then
+                grep_pdf+="${arg#"--search="}|"
+
+            elif [[ "${arg:0:1}" == "-" ]]; then # If flag in -A arr element  
 
                 # If search flag found then add search word 
-                elif [[ -v flags_hm["${arg%"${arg#"--search="}"}"] ]]; then
-                    grep_pdf+="${arg#"--search="}|"
-
-                elif [[ "${arg:0:1}" == "-" ]]; then # If flag in -A arr element  
-
-                    # If search flag found then add search word 
-                    if [[ "${arg%"${arg#"${flags_hm["--search="]}"}"}" == "${flags_hm["--search="]}" ]]; then 
-                        grep_pdf+="${arg#"${flags_hm["--search="]}"}|"
-                    
-                    else  # Toggel mode for flag
-                        for key in "${!flags_hm[@]}"; do
-                            [[ "$arg" == "${flags_hm["$key"]}" ]] && flags_hm["$key"]="y" && break
-                        done
-                    fi 
-                else # Add to array for path or file
-                    [[ -d "$arg" ]] && pdf_paths+=("$arg") && continue
-                    [[ "${arg: -4}" == ".pdf" ]] && pdf_names+=("$arg") || pdf_names+=("$arg".pdf) 
-                fi
-
-            done
-
-            [[ "${#grep_pdf}" -gt "0" ]] && [[ "${grep_pdf: -1}" == '|' ]] && grep_pdf="${grep_pdf:: -1}"
-
-            #- printf "%s = %s " '${flags_hm["--verbose"]} = ' "${flags_hm["--verbose"]}"
-            #- printf "%s\n" '${grep_pdf: 0: -1} = ' "${grep_pdf: 0: -1}"
-            printf "%s" '$grep_pdf = ' "$grep_pdf"
-            echo
-            read -p "Press to continue" tmp
-            
-            # If no paths or names found make defualt
-            [[ "${#pdf_paths}" -eq "0" ]] && pdf_paths+=("./")
-            [[ "${#pdf_names}" -eq "0" ]] && pdf_names+=("*.pdf")
-
-            
-            local f_pdfs page_count pdf_content pdf_hdr
-
-            for nm in "${pdf_names[@]}"; do
-                readarray -d '' find_hits < <(find "${pdf_paths[@]}" -type f -iname "$nm" -print0)
+                if [[ "${arg%"${arg#"${flags_hm["--search="]}"}"}" == "${flags_hm["--search="]}" ]]; then 
+                    grep_pdf+="${arg#"${flags_hm["--search="]}"}|"
                 
-                for (( i=0; i < ${#find_hits[@]}; i++ )); do
-                    f_pdfs=""
-                    pdf_content="$(pdftotext "${find_hits[i]}" -)"
-                    page_count="$(printf "%s" "$pdf_content" | awk -v p=0 '
-                        { 
-                        while (sub(/\x0c/, "")) { p++ } 
-                        }
-                        END { print (p > 0 ? p : 1) }
-                    ')"
+                else  # Toggel mode for flag
+                    for key in "${!flags_hm[@]}"; do
+                        [[ "$arg" == "${flags_hm["$key"]}" ]] && flags_hm["$key"]="y" && break
+                    done
+                fi 
 
-                    # Header with info about pdf
-                    pdf_hdr+="$(    printf "\033[48;5;16m\t\n\033[38;5;208m=== %s ===\033[0K\033[00m" "${find_hits[i]}";
-                                    printf "\033[48;5;16m\t  \033[38;5;87m \n(Pages. %s)\033[00m" "$page_count";
-                                    printf "\033[48;5;16m\t  \033[38;5;221m (Lines. %s)\033[00m" "$(printf "%s\n" "$pdf_content" | wc -l)";
-                                    printf "\033[48;5;16m\t  \033[91m (Chars. %s)\033[0K\033[00m" "$(printf "%s\n" "$pdf_content" | wc -m)"; 
-                                    )";
+            else # Add to array for path or file
+                [[ -d "$arg" ]] && pdf_paths+=("$arg") && continue
+                [[ "${arg: -4}" == ".pdf" ]] && pdf_names+=("$arg") || pdf_names+=("$arg".pdf) 
+            fi
+        done
 
-                    printf "%s\n\n" "$pdf_hdr"
-
-                    if [[ "${flags_hm["--name-only"]}" != "y" ]]; then
-                        
-                        read -p "Continue to content (press ENTER): " tmp
-                        
-                        printf "\n%s" "$pdf_content" | awk  -v end="$page_count" -v verbose="${flags_hm["--verbose"]}" -v f_nm="${find_hits[i]}" -v pat="$grep_pdf" '
-                        BEGIN {
-                            p=1
-                            
-                            background  = "\033[48;5;16m"
-                            blue        = "\033[38;5;33m"
-                            white       = "\033[38;5;231m"
-                            purpel      = "\033[38;5;165m"
-                            yellow      = "\033[38;5;221m"
-			                red         = "\033[1;31m"
-                            reset       = "\033[00m"
-                            my_eol      = "\033[0K"
-
-                            printf "%s\n\n\t%s=== Page %d ===\n%s", background, blue, p, reset    
-                        }
-                        {
-                            while (sub(/\x0c/, "")) {
-                                p++
-                                if (p <= end) printf "%s\n\n\t%s=== Page %d ===\n\n%s", background, blue, p, reset
-                            }
- 
-                            if ($0 != "") {
-                                line=$0
-
-                                if (verbose == "y") {
-                                    printf "%s%s%s : %s%d : %s%s", background, purpel, f_nm, yellow, NR, my_eol, reset
-                                }
-                                
-                                if (pat != "") {
-                                    gsub(pat, background red "&" reset background white, line)
-                                } 
-                                
-                                printf "%s%s%s\n%s", background, line, my_eol, reset
-                            }
-                        }
-                        END { print }'
-                    fi
-                done
-            done
-        else
-            my_sep "="; printf "Send in paths or .pdf names or regex for pdf matches as args\nDefault path/dir is ./ and files are *.pdf\n"; my_sep "="
-        fi   
+        [[ "${#grep_pdf}" -gt "0" ]] && [[ "${grep_pdf: -1}" == '|' ]] && grep_pdf="${grep_pdf:: -1}"
         
+        # If no paths or names found make defualt
+        [[ "${#pdf_paths}" -eq "0" ]] && pdf_paths+=("./")
+        [[ "${#pdf_names}" -eq "0" ]] && pdf_names+=("*.pdf")
+
+        local f_pdf page_count pdf_content
+
+        for nm in "${pdf_names[@]}"; do
+            readarray -d '' find_hits < <(find "${pdf_paths[@]}" -type f -iname "$nm" -print0)
+            
+            for (( i=0; i < ${#find_hits[@]}; i++ )); do
+                
+                pdf_content="$(pdftotext "${find_hits[i]}" -)"
+                page_count="$(  printf "%s" "$pdf_content" | awk -v p=0 '
+                                { while (sub(/\x0c/, "")) p++ }
+                                END { print (p > 0 ? p : 1) } 
+                                '
+                            )"
+                
+                # Header with info about pdf
+                f_pdf="$(   printf "\033[48;5;16m\033[38;5;208m === %s ===\033[0K\033[00m \n" "${find_hits[i]}";
+                            printf "\033[48;5;16m\033[38;5;87m (Pages. %s)\033[00m" "$page_count";
+                            printf "\033[48;5;16m \033[38;5;221m (Lines. %s)\033[00m" "$(printf "%s\n" "$pdf_content" | wc -l)";
+                            printf "\033[48;5;16m \033[91m (Chars. %s)\033[00m" "$(printf "%s\n" "$pdf_content" | wc -m)"; 
+                            # Print backgounrd color until end of line
+                            printf "\033[48;5;16m \033[0K\033[00m"
+                        )";
+
+                if [[ "${flags_hm["--name-only"]}" != "y" ]]; then
+                    
+                    f_pdf+="$( printf "%s" "$pdf_content" | 
+                                awk -v end="$page_count" \
+                                    -v verbose="${flags_hm["--verbose"]}" \
+                                    -v f_nm="${find_hits[i]}" \
+                                    -v pat="$grep_pdf" '   
+                                    BEGIN {
+                                        p=1
+                                        background  =  "\033[48;5;16m"
+                                        blue        =  "\033[38;5;33m"
+                                        white       =  "\033[38;5;231m"
+                                        purpel      =  "\033[38;5;165m"
+                                        yellow      =  "\033[38;5;221m"
+                                        red         =  "\033[1;31m"
+                                        reset       =  "\033[00m"
+                                        my_eol      =  "\033[0K"
+                    
+                                        printf "%s\n\n\t%s=== Page %d ===\n%s", background, blue, p, reset    
+                                    }
+                                    {
+                                        while (sub(/\x0c/, "")) {
+                                            p++
+                                            if (p <= end) printf "%s\n\n\t%s=== Page %d ===\n\n%s", background, blue, p, reset
+                                        }
+                                        
+                                        if ($0 != "") {
+                                            line=$0
+
+                                            if (verbose == "y") {
+                                                printf "%s%s%s : %s%d : %s%s", background, purpel, f_nm, yellow, NR, my_eol, reset
+                                            }
+                                            
+                                            if (pat != "") {
+                                                gsub(pat, background red "&" reset background white, line)
+                                            } 
+                                            
+                                            printf "%s%s%s%s\n%s", background, white, line, my_eol, reset
+                                        }
+                                    }
+                                    END { print }' 
+                            )"
+                fi
+                printf "%s" "$f_pdf"
+
+                # printf "%s" "$f_pdf"
+                # Need to expand 'str' can combo with vars using $'\n\n'"${a_color}"$'\033[00m'
+                read -rp $'\n\n\033[92mPress any key: \033[00m' -sn1 tmp
+
+            done
+        done 
+        echo 
     }
 
 # Git branch funcs
